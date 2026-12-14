@@ -1,0 +1,1 @@
+A centralized collection of CG and VFX production tools, pipeline integrations, and research-driven solutions designed to automate repetitive tasks, accelerate artist workflows, and improve production efficiency across Maya, Houdini, Blender, and other DCC applications.
