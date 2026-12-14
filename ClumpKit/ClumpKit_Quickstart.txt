@@ -1,0 +1,154 @@
+CLUMPKIT    /    STYLIZED HAIR FOR MAYA                         0.1.0
+====================================================================
+
+ClumpKit helps an artist turn curves or HairDeck results into editable
+hair locks, fit the roots, and review a skinned copy in motion. The
+best first job is a stylized hair blockout for previs or a supporting
+character. For a realistic groom, consider the shapes as references.
+
+QUICK TEST
+
+1. Unzip the complete folder. Keep Open_ClumpKit.py beside clumpkit/.
+   In a fresh Y-up Maya scene, drag Open_ClumpKit.py from the file
+   manager onto the viewport. The target is Maya 2023–2026 with its
+   built-in Python 3, PySide2 or PySide6. No pip packages are required
+   inside Maya. This release still needs testing in a real Maya host.
+
+   If file dropping is disabled, run this in the Python tab of Maya's
+   Script Editor. Replace the path with your extracted folder. You
+   can also save these two lines as a Python shelf button.
+
+   import runpy
+   runpy.run_path(r"/full/path/to/Open_ClumpKit.py", run_name="__main__")
+
+2. Choose Start > Build sample bob. Press F over the viewport. Expect
+   an oval head proxy and 50 separate locks. This is a procedural test
+   asset, independent of the image model. Open ClumpKit_Preview.html
+   in a browser to rotate and scrub the same example outside Maya.
+
+3. Select a few bangs. On Shape, choose Read first, set Width to 1.2
+   and Twist to 20 degrees, then Apply profile. Select guides reveals
+   the source curves. Right-click a curve, choose Control Vertex, move
+   a CV and click Refresh preview. Try Mirror copy on one guide.
+
+4. On Rig, use Toggle paths to see the 11 orange chains. Click Bake a
+   2.5 s turn test. Scrub from the current frame through the end shown
+   in the panel. Expect a 50-degree turn, a return, and settling tips.
+   At 24 fps, a test beginning at frame 1 ends at frame 61. Select the
+   test group and click Return to working style to resume editing.
+
+5. To exercise JSON import, open examples/cards_seed0.json from Start.
+   Its sibling chains_seed0.json loads automatically. Expect 11 bangs
+   and 3 paths. This small fixture uses the published file layout and
+   was made from the demo. It is not the output of model inference.
+
+DAILY USE
+
+* Draw open NURBS curves from root to tip in Maya. Select the curves,
+  choose width, depth, sample count and cross-section on Start, then
+  Build from selected curves. The original curves are preserved.
+  The copies use the style's local coordinates. For hand-drawn curves
+  the initial mirror plane is world X = 0. Roll changes the orientation
+  at the root. Twist accumulates toward the tip. Positive taper thins
+  the tip. Apply profile replaces all five settings on selected locks.
+  Individual guides expose the same attributes in the Channel Box.
+
+* The editable master is CK_style. With several styles in the scene,
+  select a style group, preview card or guide to choose the active one.
+  Use the group's translate, rotate and uniform scale for placement.
+  Keep the group hierarchy intact. Move CVs without changing their count.
+  The preview is disposable and Refresh recreates its tagged cards.
+  Publish a copy before topology edits, custom shading or rig changes.
+
+* For a HairDeck seed, select an isolated face mesh in the rest pose,
+  click Pick selected mesh on Shape, then select CK_style and click
+  Fit style to face bounds. This resets placement using face width and
+  the top centre of its box. Y is up, +Z is forward by default. Adjust
+  offsets by hand. A full body, ears or hats can mislead this estimate.
+
+* Pick a clean scalp surface the same way. Select the working style,
+  set a gap in centimetres and click Find gaps. Review the selection.
+  Snap selected moves roots beyond that threshold to the closest
+  surface and fades the offset over the first 35% of each lock. It
+  uses unsigned distances and does not detect all intersections. A
+  separate scalp patch helps avoid snapping to an eyelid or an ear.
+
+* For styles without paths, use Rig > Create missing rig. This groups
+  nearby curves using a spacing set in face widths. Smaller spacing
+  creates more chains. It preserves existing paths. To regenerate,
+  remove the orange path curves in CK_paths, keeping the group itself.
+  Adjust their CVs to redirect motion or edit ckStiffness to change the
+  preview response. Recheck paths after moving or mirroring locks.
+
+* Publish geometry only makes an editable mesh copy. Publish skinned
+  rig builds a new head joint, FK chains and skinClusters. The working
+  style is hidden. Return to working style swaps visibility back. The
+  preview turn is a separate keyed rig and has no collision solver.
+  The published rig has no live dynamics. Hook its head joint into the
+  studio rig in the rest pose, avoiding double transforms. Use your
+  own dynamics and collision setup for shots. The tool does not attach
+  to a production skeleton or key an existing character.
+
+* U spans the lock width, V measures length from root to tip. Both sides
+  share UV space. The caps have constant V. Prepare a separate layout
+  for unique painting or baking. Imported sRGB samples become a linear
+  vertex colour set named clumpColor. Confirm material and colour
+  management for the destination renderer.
+
+OPTIONAL IMAGE WORKFLOW
+
+Use the upstream installation instructions for your operating system
+at https://github.com/hyz317/HairDeck and obtain the required models at
+https://huggingface.co/hyz317/HairDeck. The official setup includes
+separate access steps for SAM 3 and DINOv3. Model files and upstream
+code are not included in this package. Complete the upstream quick
+start in its own Python environment before connecting the Image tab.
+
+Choose the Python executable in that environment, the repository
+containing scripts/image_to_hair.py, the HAIRDECK_ROOT folder with
+ckpt, data and third_party, a writable output folder, and an image.
+The last two paths are for your reference and generated results.
+Choose 1–4 variations and a seed. Generate locally starts a separate
+process. You can keep working in Maya. Select a completed variation
+and click Import variation. Each run writes a unique job folder with
+generation.log. If the panel is closed while generating, reopen it in
+the same session or open the resulting cards_seed*.json directly.
+
+The importer expects the head-frame JSON of the image model. A card
+contains shape (square or triangle), seq rows of x, y, z, width, depth
+and three root-direction components, plus optional colours. Matching
+chains contain joints and stiffness. Point-cloud benchmark files and
+five-column CHARM templates use different conventions. Skipped cards
+are reported in the Script Editor. The adapter uses the paper's rounded
+face-frame constants, so check fit even when the input looks correct.
+
+IMPLEMENTATION AND VERIFICATION
+
+ClumpKit implements curve sweeps using rotation-minimising frames,
+root-to-tip UVs, nearest-chain assignment and skinning inspired by
+sections 3.1 and 3.4 of https://arxiv.org/html/2610.40599v1. It uses
+quad sides, end caps, a minimum tip thickness and extra root pinning.
+The geometric chain fallback is for hand-authored guides. Only the
+optional external HairDeck process uses trained generative models.
+The 60 Hz turn study uses spring inertia, predicted or editable
+stiffness, drag of 0.4 and length constraints. It is a preview, with
+no gravity or colliders. Long locks can pass through shoulders.
+
+Run these from the extracted folder for technical validation.
+
+  python3 -m unittest discover -s tests -v
+  mayapy tests/maya_smoke.py
+
+The first command tests the Maya-independent code and a stand-in worker
+process. The second needs Autodesk's mayapy and a working licence. Run
+it from a terminal in a fresh process. It checks scene construction,
+editing, a keyed rig, style recovery and curve copying in metre units.
+The manual quick test above also exercises the panel. Regenerate the
+sample files and browser viewer with python3 examples/build_preview.py.
+
+For a studio trial, compare a fringe, a bob and a long style against
+your current method. Track artist time to the first approved turntable
+including guide changes, root fixes and rig cleanup. Inspect the back
+and side views, scalp coverage, root pinning and shoulder intersections.
+Compare the finished work at the intended camera distance.
+

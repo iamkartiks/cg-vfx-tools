@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClumpKit · Hair study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111319;color:#eeeeff;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:4vh 22px}
+header,footer,nav,.bar,.time{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:24px;letter-spacing:-1px;margin:0;font-weight:650}
+small,.stat{font:12px ui-monospace,monospace;letter-spacing:1px;color:#b2b7c7}
+header b{color:#9becd7}header small{color:#9becd7}p{color:#a9afbc;margin:4px 0 14px}
+.stage{position:relative;margin:25px 0 18px;border-radius:16px;background:radial-gradient(ellipse at 50% 46%,#363749 0%,#1c202c 56%,#191c25);border:1px solid #383c4a;overflow:hidden}
+canvas{width:100%;height:clamp(345px,61vh,670px);display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+nav{position:absolute;left:16px;top:16px;gap:4px;padding:4px;border-radius:10px;background:#12151dcb}
+button{font:inherit;font-size:14px;font-weight:550;border:0;color:#c4cada;background:#2d3241;cursor:pointer;border-radius:7px;padding:8px 14px}nav button{background:transparent}
+button:hover{background:#43495d}button[aria-pressed=true],#play{background:#9ae5d1;color:#152822}
+.stat{position:absolute;bottom:15px;left:18px;color:#ced0dd;pointer-events:none}
+.time{flex:1;flex-wrap:nowrap;font:13px ui-monospace,monospace;color:#b9bcd3}input{min-width:70px;width:100%;accent-color:#a794ec}
+#play{min-width:99px}footer{justify-content:space-between;border-top:1px solid #323540;padding-top:16px;margin-top:22px}footer p{max-width:700px;font-size:14px}a{color:#b7ace9;text-decoration:none}
+@media(max-width:570px){main{padding:18px 12px}nav{top:8px;left:8px}button{padding:6px 10px}.time{min-width:60%}.stat{font-size:10px}}
+</style></head><body><main>
+<header><h1><b>◒</b> &nbsp;ClumpKit &nbsp; <span style="font-weight:350;color:#aaaabe">/ &nbsp;Turn study</span></h1><small>01 &nbsp; PROCEDURAL BOB</small></header>
+<div class="stage"><canvas aria-label="Rotatable three-dimensional stylized bob on an oval head proxy"></canvas>
+<nav><button aria-pressed="true">Shaded</button><button aria-pressed="false">Topology</button><button aria-pressed="false">Joints</button></nav>
+<div class="stat">50 LOCKS &nbsp; / &nbsp; 3,212 QUADS &nbsp; / &nbsp; 11 CHAINS</div></div>
+<div class="bar"><button id="play">Play turn</button><div class="time"><input aria-label="Motion time" type="range" id="slider" min="0" max="75" value="0"><span id="time">0.00s</span></div><button id="reset">Reset view</button></div>
+<footer><p>Drag to rotate. Scrub the turn to inspect how the tips follow the head. This sample uses ClumpKit’s geometry and spring calculations, with an illustrative viewport shader.</p><a href="https://arxiv.org/html/2610.40599v1">HairDeck paper ↗</a></footer>
+</main><script>
+const [P,F,C,S,M,B,N]=DATA_HERE;
+function skin(f){
+  const mats=M[f];
+  return P.map(([x,y,z],i)=>{
+    let p=[0,0,0],w=S[i];
+    for(let j=0;j<w.length;j+=2){
+      const m=mats[w[j]];
+      for(let a=0;a<3;a++) p[a]+=w[j+1]*(x*m[a]+y*m[3+a]+z*m[6+a]+m[9+a]);
+    }
+    return p
+  })
+}
+function camera(w,h,yaw,pitch){
+  let c=Math.cos(yaw),s=Math.sin(yaw),u=Math.sin(pitch),v=Math.cos(pitch),k=Math.min(w/29,h/30);
+  return ([x,y,z])=>{y+=9;z+=1.6;let a=z*c-x*s;return [w*.5+(x*c+z*s)*k,h*.49-(y*v-a*u)*k,a*v+y*u]}
+}
+function render(buffer,w,h,frame,yaw,pitch,mode){
+  const depth=new Float32Array(w*h).fill(-1e5), project=camera(w,h,yaw,pitch),V=skin(frame).map(project);
+  function tri(a,b,c,col,edges){
+    let dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1],det=dx*ey-dy*ex;
+    if(det>=-1e-6)return;
+    let x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),
+        y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+    let k=Math.min(w/29,h/30),dz=(b[2]-a[2])*k,fz=(c[2]-a[2])*k;
+    let nx=dz*ey-dy*fz,ny=ex*dz-dx*fz,nz=-det,l=Math.hypot(nx,ny,nz);
+    let diff=Math.max(0,(-.45*nx+.7*ny+.55*nz)/l),rim=Math.pow(1-nz/l,3);
+    let t=.64+.54*diff,shine=14*diff**7+32*rim;
+    const color=col.map(v=>v*t+shine);
+    let limit1=.8*Math.hypot(ex,ey)/(-det),limit2=.8*Math.hypot(dx,dy)/(-det);
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const r=x+.5-a[0],q=y+.5-a[1],b1=(r*ey-q*ex)/det,b2=(q*dx-r*dy)/det;
+      if(b1<0||b2<0||b1+b2>1)continue;
+      let z=a[2]+(b1*dz+b2*fz)/k,i=y*w+x;
+      if(z<=depth[i])continue;depth[i]=z;
+      let wire=edges&&(b1<limit1||b2<limit2);
+      for(let a=0;a<3;a++)buffer[4*i+a]=wire?[165,234,220][a]:color[a];
+      buffer[4*i+3]=mode===2?135:255;
+    }
+  }
+  for(let i=0;i<F.length;i++){
+    let [a,b,c,d]=F[i],wire=mode===1&&i<N;
+    tri(V[b],V[c],V[a],C[i],wire);tri(V[d],V[a],V[c],C[i],wire)
+  }
+  return B[frame].map(row=>row.map(project))
+}
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),modes=document.querySelectorAll('nav button');
+let yaw=.53,pitch=.13,frame=0,mode=0,down=null,playing=false,start=0,dirty=false;
+function draw(){
+  dirty=false;
+  let w=canvas.width,h=canvas.height,im=ctx.createImageData(w,h);
+  let paths=render(im.data,w,h,frame,yaw,pitch,mode);
+  ctx.putImageData(im,0,0);
+  if(mode===2)for(let row of paths){
+    ctx.beginPath();row.forEach(([x,y])=>ctx.lineTo(x,y));ctx.strokeStyle='#ffbb79';ctx.lineWidth=2;ctx.stroke();
+    row.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,3.2,0,7);ctx.fillStyle='#ffdbb9';ctx.fill()})
+  }
+  $('slider').value=frame;$('time').textContent=(frame/30).toFixed(2)+'s';
+}
+function update(){if(!dirty){dirty=true;requestAnimationFrame(draw)}}
+function resize(){let k=Math.min(devicePixelRatio,1.5);canvas.width=canvas.clientWidth*k;canvas.height=canvas.clientHeight*k;update()}
+function stop(){playing=false;$('play').textContent='Play turn'}
+function tick(t){if(!playing)return;let f=Math.min(75,Math.round((t-start)*.03));if(f!==frame){frame=f;update()}if(f>=75)stop();else requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(playing)return stop();if(frame===75)frame=0;start=performance.now()-frame*1000/30;playing=true;$('play').textContent='Pause';requestAnimationFrame(tick)};
+$('slider').oninput=e=>{stop();frame=Number(e.target.value);update()};
+$('reset').onclick=()=>{stop();yaw=.53;pitch=.13;frame=0;update()};
+modes.forEach((btn,i)=>btn.onclick=()=>{mode=i;modes.forEach((el,j)=>el.setAttribute('aria-pressed',i===j));update()});
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]};
+canvas.onpointermove=e=>{if(down){yaw=down[2]+(e.clientX-down[0])*.011;pitch=Math.max(-1.4,Math.min(1.4,down[3]+(e.clientY-down[1])*.008));update()}};
+canvas.onlostpointercapture=()=>down=null;window.addEventListener('resize',resize);resize()
+</script></body></html>
